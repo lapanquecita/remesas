@@ -18,10 +18,10 @@ from statsmodels.tsa.seasonal import STL
 
 
 # Mes y año en que se recopilaron los datos.
-FECHA_FUENTE = "noviembre 2026"
+FECHA_FUENTE = "diciembre 2026"
 
 # Mes y año del IPC de referencia.
-FECHA_INFLACION = "septiembre de 2026"
+FECHA_INFLACION = "octubre de 2026"
 
 # Paleta de colores para todas las gráficas.
 PLOT_COLOR = "#1C1F1A"

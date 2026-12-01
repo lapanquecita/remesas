@@ -14,7 +14,7 @@ from plotly.subplots import make_subplots
 
 
 # Mes y año en que se recopilaron los datos.
-FECHA_FUENTE = "noviembre 2026"
+FECHA_FUENTE = "diciembre 2026"
 
 # Periodo de tiempo del análisis.
 PERIODO_TIEMPO = "enero-diciembre"
@@ -95,9 +95,9 @@ def plot_mapa(año, tipo):
         f"Media: <b>{df['capita'].mean():,.1f}</b>",
         f"Mediana: <b>{df['capita'].median():,.1f}</b>",
         f"DE: <b>{df['capita'].std():,.1f}</b>",
-        f"25%: <b>{df['capita'].quantile(0.25):,.1f}</b>",
-        f"75%: <b>{df['capita'].quantile(0.75):,.1f}</b>",
-        f"95%: <b>{df['capita'].quantile(0.95):,.1f}</b>",
+        f"P25: <b>{df['capita'].quantile(0.25):,.1f}</b>",
+        f"P75: <b>{df['capita'].quantile(0.75):,.1f}</b>",
+        f"P95: <b>{df['capita'].quantile(0.95):,.1f}</b>",
         f"Máximo: <b>{df['capita'].max():,.1f}</b>",
     ]
 
@@ -484,7 +484,7 @@ def plot_absolutos(año, tipo):
     )
 
     # Ordenamos per cápita de mayor a menor.
-    df.sort_values("VALOR_USD", ascending=False, inplace=True)
+    df = df.sort_values("VALOR_USD", ascending=False)
 
     # Quitamos los valores infinitos.
     df = df[df["capita"] != np.inf]

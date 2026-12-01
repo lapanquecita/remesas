@@ -16,10 +16,10 @@ from plotly.subplots import make_subplots
 
 
 # Mes y año en que se recopilaron los datos.
-FECHA_FUENTE = "noviembre 2026"
+FECHA_FUENTE = "diciembre 2026"
 
 # Mes y año del IPC de referencia.
-FECHA_INFLACION = "Septiembre de 2026"
+FECHA_INFLACION = "octubre de 2026"
 
 # Periodo de tiempo del análisis.
 PERIODO_TIEMPO = "enero-diciembre"
@@ -191,7 +191,7 @@ def plot_mapa(año, tipo):
         margin_b=60,
         margin_l=40,
         width=1920,
-        height=2400,
+        height=1080,
         paper_bgcolor=PAPER_COLOR,
         annotations=[
             dict(
@@ -359,10 +359,8 @@ def comparacion_interanual(primer_año, segundo_año):
     # Cargamos el dataset de remesas por entidad.
     df = pd.read_csv("./data/remesas_entidad.csv", parse_dates=["PERIODO"])
 
-    # Seleccionamos los años dentro de nuestro rango de interés.
-    df = df[
-        (df["PERIODO"].dt.year >= primer_año) & (df["PERIODO"].dt.year <= segundo_año)
-    ]
+    # Seleccionamos los años especificados.
+    df = df[df["PERIODO"].dt.year.isin([primer_año, segundo_año])]
 
     # Convertimos las cifras a millones de dólares.
     df["VALOR_USD"] /= 1000000
@@ -379,40 +377,47 @@ def comparacion_interanual(primer_año, segundo_año):
     df.loc["<b>Nacional</b>"] = df.sum(axis=0)
 
     # Calculamos el cambio porcentual.
-    df["cambio"] = (df[segundo_año] - df[primer_año]) / df[primer_año] * 100
+    df["cambio"] = (df[segundo_año] - df[primer_año]) / df[primer_año]
+
+    # Para reducir la influencia de valores extremos usaremos logaritmo con signo.
+    df["log"] = np.sign(df["cambio"]) * np.log1p(np.abs(df["cambio"]))
 
     # Preparamos el texto para cada observación.
     df["texto"] = df.apply(
         lambda x: (
-            f" <b>{x['cambio']:,.0f}%</b> ({x[primer_año]:,.0f} → {x[segundo_año]:,.0f}) "
-            if abs(x["cambio"]) >= 100
-            else f" <b>{x['cambio']:,.1f}%</b> ({x[primer_año]:,.0f} → {x[segundo_año]:,.0f}) "
+            f" {x['cambio'] * 100:,.0f}% ({x[primer_año]:,.0f} → {x[segundo_año]:,.0f}) "
+            if abs(x["cambio"]) >= 1
+            else f" {x['cambio'] * 100:,.1f}% ({x[primer_año]:,.0f} → {x[segundo_año]:,.0f}) "
         ),
         axis=1,
     )
 
     # Ordenamos por cambio porcentual.
-    df.sort_values("cambio", ascending=True, inplace=True)
+    df = df.sort_values("cambio", ascending=True)
 
     # Calculamos el valor máximo para ajustar el rango del eje horizontal.
-    valor_max = df["cambio"].abs().max()
-    valor_max = ((valor_max // 2) + 1) * 2
+    valor_max = np.log1p(df["cambio"].abs().max() * 1.05)
 
     # Determinamos la posición de los textos para cada barra.
-    df["ratio"] = df["cambio"].abs() / valor_max
-    df["texto_pos"] = df["ratio"].apply(lambda x: "inside" if x >= 0.7 else "outside")
+    df["ratio"] = df["log"].abs() / valor_max
+    df["texto_pos"] = df["ratio"].apply(lambda x: "inside" if x >= 0.65 else "outside")
+
+    # Vamos a crear nuestra propia escala con 13 intervalos.
+    ticks = np.linspace(valor_max, -valor_max, 13)
+    etiquetas = np.sign(ticks) * np.expm1(np.abs(ticks)) * 100
+    etiquetas = [f"{item:,.0f}%" for item in etiquetas]
 
     fig = go.Figure()
 
     fig.add_trace(
         go.Bar(
             y=df.index,
-            x=df["cambio"],
+            x=df["log"],
             text=df["texto"],
             textposition=df["texto_pos"],
             textfont_color="#FFFFFF",
             orientation="h",
-            marker_color=df["cambio"],
+            marker_color=df["log"],
             marker_colorscale="geyser_r",
             marker_cmid=0,
             marker_line_width=0,
@@ -422,7 +427,9 @@ def comparacion_interanual(primer_año, segundo_año):
     )
 
     fig.update_xaxes(
-        range=[valor_max * -1, valor_max],
+        range=[-valor_max, valor_max],
+        tickvals=ticks,
+        ticktext=etiquetas,
         ticksuffix="%",
         ticks="outside",
         ticklen=10,
@@ -478,7 +485,7 @@ def comparacion_interanual(primer_año, segundo_año):
                 bordercolor="#EEEEEE",
                 borderwidth=1.5,
                 borderpad=7,
-                text="<b>Nota:</b><br>Cifras expresadas en millones de dólares.",
+                text="<b>Notas:</b><br>Cifras expresadas en millones de dólares.<br>Se aplicó una transformación logarítmica con signo<br>para preservar la simetría de las variaciones.",
             ),
             dict(
                 x=0.01,
@@ -581,10 +588,10 @@ def plot_tendencias(primer_año, ultimo_año, orden):
     # Ordenamos el DataFrame de acuerdo al valor del parámetro 'orden'.
     # Aprovechamos para ajustar el título del gráfico.
     if orden == "top":
-        df.sort_values("change", ascending=False, inplace=True)
+        df = df.sort_values("change", ascending=False)
         titulo = f"Las 15 entidades de México con <b>mayor</b> crecimiento real en ingresos por remesas ({primer_año} vs. {ultimo_año})<br>(cifras en millones de pesos a precios constantes de {FECHA_INFLACION})"
     elif orden == "bottom":
-        df.sort_values("change", ascending=True, inplace=True)
+        df = df.sort_values("change", ascending=True)
         titulo = f"Las 15 entidades de México con <b>menor</b> crecimiento real en ingresos por remesas ({primer_año} vs. {ultimo_año})<br>(cifras en millones de pesos a precios constantes de {FECHA_INFLACION})"
 
     # Esta lista contendrá los textos de cada anotación.
@@ -922,7 +929,7 @@ def comparar_pib(año):
         uniformtext_mode="show",
         showlegend=False,
         width=1920,
-        height=1920,
+        height=2400,
         font_family="Inter",
         font_color="#FFFFFF",
         font_size=24,
@@ -938,8 +945,8 @@ def comparar_pib(año):
         paper_bgcolor=PAPER_COLOR,
         annotations=[
             dict(
-                x=1.0,
-                y=-0.01,
+                x=0.99,
+                y=0,
                 xref="paper",
                 yref="paper",
                 xanchor="right",
@@ -953,7 +960,7 @@ def comparar_pib(año):
             ),
             dict(
                 x=0.01,
-                y=-0.06,
+                y=-0.045,
                 xref="paper",
                 yref="paper",
                 xanchor="left",
@@ -962,7 +969,7 @@ def comparar_pib(año):
             ),
             dict(
                 x=0.55,
-                y=-0.06,
+                y=-0.045,
                 xref="paper",
                 yref="paper",
                 xanchor="center",
@@ -971,7 +978,7 @@ def comparar_pib(año):
             ),
             dict(
                 x=1.01,
-                y=-0.06,
+                y=-0.045,
                 xref="paper",
                 yref="paper",
                 xanchor="right",
